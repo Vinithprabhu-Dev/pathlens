@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PATHLENS — your connection, measured</title>
+<meta name="description" content="Measures the stages of your own connection live — DNS, TCP, TLS, server wait, transfer — from your browser's own timing data, then lets you break a stage and diagnose it from the evidence.">
+<meta property="og:title" content="PATHLENS — your connection, measured">
+<meta property="og:description" content="Your real DNS, TCP, TLS and server timings, taken from your own browser. Then break a stage and read the evidence.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#06080b">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="19" height="19"><path d="M2 12h5l3-7 4 14 3-7h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    </span>
+    <span class="brand-name">PATHLENS</span>
+    <span class="brand-sub">your connection, measured</span>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button class="tab is-on" data-view="measure" role="tab" aria-selected="true">measure</button>
+    <button class="tab" data-view="break" role="tab" aria-selected="false">break it</button>
+    <button class="tab" data-view="method" role="tab" aria-selected="false">method</button>
+  </nav>
+
+  <div class="chips" id="chips">
+    <span class="chip" id="chip-proto">protocol <b>—</b></span>
+    <span class="chip" id="chip-conn">connection <b>—</b></span>
+    <span class="chip" id="chip-origin">origin <b>—</b></span>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============================ MEASURE ============================ -->
+  <section class="view" id="view-measure">
+
+    <div class="head-row">
+      <div>
+        <h1>What your connection just did</h1>
+        <p class="lede">Every number below is read from this browser, on this device, for this page. Nothing is a benchmark, a sample or an average taken from somewhere else. Where a browser refuses to expose a stage, the stage says so instead of showing a number.</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-primary" id="btn-run">run the measurement</button>
+        <button class="btn" id="btn-reload" title="A fresh navigation is the only way to see DNS, TCP and TLS for this page again">reload cold</button>
+      </div>
+    </div>
+
+    <div class="readout" id="readout"></div>
+
+    <div class="card" id="card-nav">
+      <div class="card-head">
+        <span class="card-title">this page's own load</span>
+        <span class="card-meta" id="nav-meta">reading navigation timing…</span>
+      </div>
+      <div id="waterfall" class="waterfall"><div class="empty">measuring…</div></div>
+      <div class="card-foot" id="nav-summary"></div>
+    </div>
+
+    <div class="cols">
+      <div class="card" id="card-probe">
+        <div class="card-head">
+          <span class="card-title">repeat probes · same origin</span>
+          <span class="card-meta" id="probe-meta">not run</span>
+        </div>
+        <div class="card-body" id="probe-body">
+          <p class="muted">Eight requests to this same server, each with a fresh cache-buster. What varies between them is your network and the server's queue, not a new handshake.</p>
+        </div>
+      </div>
+
+      <div class="card" id="card-bytes">
+        <div class="card-head">
+          <span class="card-title">transfer · 256 KB</span>
+          <span class="card-meta" id="bytes-meta">not run</span>
+        </div>
+        <div class="card-body" id="bytes-body">
+          <p class="muted">A quarter-megabyte pulled from this server. The gap between the first byte and the last is throughput; the wait before the first byte is not.</p>
+        </div>
+      </div>
+
+      <div class="card" id="card-xo">
+        <div class="card-head">
+          <span class="card-title">a different network path</span>
+          <span class="card-meta" id="xo-meta">not run</span>
+        </div>
+        <div class="card-body" id="xo-body">
+          <p class="muted">A request to Cloudflare's edge instead of this server. It is a different origin, so it needs its own DNS lookup and its own TCP and TLS handshakes — which is exactly why it can show you those stages live.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="card-withheld">
+      <div class="card-head">
+        <span class="card-title">what the browser will not tell you</span>
+        <span class="card-meta">read this before trusting any number above</span>
+      </div>
+      <div class="card-body" id="withheld-body"></div>
+    </div>
+  </section>
+
+  <!-- ============================ BREAK ============================ -->
+  <section class="view" id="view-break" hidden>
+    <div class="head-row">
+      <div>
+        <h1>Break a stage. Read the evidence.</h1>
+        <p class="lede">Each fault below is produced for real against a real endpoint, from this page, right now. What you get is what a browser actually hands to a page: an error object, timings, headers when they are readable, and — often — silence. Diagnose it from that, not from a caption.</p>
+      </div>
+    </div>
+
+    <div class="break-grid">
+      <aside class="fault-rail" id="fault-rail" aria-label="Faults"></aside>
+      <div class="evidence-col">
+        <div class="card" id="card-fault">
+          <div class="card-head">
+            <span class="card-title" id="fault-title">pick a fault</span>
+            <span class="card-meta" id="fault-meta"></span>
+          </div>
+          <div class="card-body" id="fault-body">
+            <p class="muted">Every entry in the list on the left breaks one stage. Choose one, run it, then say what you think went wrong. The page will not tell you the answer before you commit to one.</p>
+          </div>
+        </div>
+
+        <div class="card" id="card-evidence" hidden>
+          <div class="card-head">
+            <span class="card-title">evidence</span>
+            <span class="card-meta" id="evidence-meta"></span>
+          </div>
+          <div class="console" id="console" aria-live="polite"></div>
+        </div>
+
+        <div class="card" id="card-diag" hidden>
+          <div class="card-head">
+            <span class="card-title">your diagnosis</span>
+            <span class="card-meta">what does the evidence support?</span>
+          </div>
+          <div class="card-body" id="diag-body"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ METHOD ============================ -->
+  <section class="view" id="view-method" hidden>
+    <div class="head-row">
+      <div>
+        <h1>Method, limits, and what is deliberately absent</h1>
+        <p class="lede">This page measures a browser's view of a network. That view is narrow, uneven and sometimes withheld. Everything it cannot see is listed here rather than filled in.</p>
+      </div>
+    </div>
+    <div class="method" id="method-body"></div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <span id="foot-left">measured in your browser · no data leaves this page</span>
+  <span>endpoints on this deployment: <code>/api/tick</code> <code>/api/blob</code> <code>/api/slow</code> <code>/api/status</code> <code>/api/echo</code></span>
+</footer>
+
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>
