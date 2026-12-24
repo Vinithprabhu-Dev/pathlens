@@ -4,7 +4,7 @@ Your connection, measured — then broken on purpose.
 
 Most "how the web works" pages animate a canned diagram. This one measures the visitor's own connection with the browser's own timing APIs, shows the real numbers for each stage, and then lets them break a stage and diagnose it from evidence rather than from a caption.
 
-**Live:** https://pathlens.vercel.app
+**Live:** https://pathlens-xi.vercel.app
 
 ## What it does
 
