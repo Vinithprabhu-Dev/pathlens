@@ -2,7 +2,7 @@
 // only what the browser handed back. Where a page cannot see the cause, the
 // evidence says so and the question is whether you can rule causes out.
 
-import { fetchTimed, entryFields, fmtMs, bytes, uuid } from './net.js';
+import { fetchTimed, entryFields, fmtMs, bytes, uuid, waitEntry } from './net.js';
 
 const entryTable = (e) => {
   const f = entryFields(e);
@@ -19,6 +19,14 @@ const entryTable = (e) => {
     ['encodedBodySize', f.encodedBodySize == null ? '—' : bytes(f.encodedBodySize)],
     ['nextHopProtocol', f.protocol || '—']
   ];
+};
+
+// The resource-timing entry is only final once the body has been consumed, so
+// read it after the run has finished with the response.
+const timing = async (r, table) => {
+  const e = (await waitEntry(r.url, 600)) || r.entry;
+  table(entryTable(e));
+  return e;
 };
 
 const headerRows = (res, names) => {
@@ -46,7 +54,7 @@ export const FAULTS = [
       if (r.err) log('err', `rejected after ${fmtMs(r.wall)}: ${r.err.name}: ${r.err.message}`);
       else log('warn', `resolved with status ${r.res.status} — unexpected`);
       log('dim', 'no response object, no status, no headers, no body');
-      table(entryTable(r.entry));
+      await timing(r, table);
       log('dim', 'the browser knows the exact cause and keeps it as a net error; JavaScript is never given it.');
     },
     options: [
@@ -69,7 +77,7 @@ export const FAULTS = [
       if (r.err) log('err', `rejected after ${fmtMs(r.wall)}: ${r.err.name}: ${r.err.message}`);
       else log('warn', `status ${r.res.status} — unexpected`);
       log('dim', 'the delay is the tell: a name lookup and a TCP connection completed before this failed');
-      table(entryTable(r.entry));
+      await timing(r, table);
       log('dim', 'nothing about the certificate reaches the page. Not the issuer, not the dates, not the reason.');
     },
     options: [
@@ -91,7 +99,7 @@ export const FAULTS = [
       const r = await fetchTimed(url, { mode: 'cors' });
       if (r.err) log('err', `rejected after ${fmtMs(r.wall)}: ${r.err.name}: ${r.err.message}`);
       else log('warn', `status ${r.res.status} — unexpected`);
-      table(entryTable(r.entry));
+      await timing(r, table);
       log('dim', 'compare this with the expired-certificate run: same error, same shape, same missing information.');
     },
     options: [
@@ -116,7 +124,7 @@ export const FAULTS = [
       log('ok', `resolved: HTTP ${r.res.status} ${r.res.statusText} in ${fmtMs(r.wall)}`);
       log('dim', `body: ${JSON.stringify(body.slice(0, 120))}`);
       table(headerRows(r.res, ['retry-after', 'content-type', 'server', 'server-timing', 'x-vercel-id', 'cache-control']));
-      table(entryTable(r.entry));
+      await timing(r, table);
     },
     options: [
       { t: 'The server answered and told you it is temporarily unavailable.', ok: true, why: 'There is a status line, headers and a body. Nothing below HTTP failed: the name resolved, the connection opened, the response arrived. A 503 is a statement from the server, and <code>Retry-After</code> is its instruction for how long to wait.' },
@@ -142,7 +150,7 @@ export const FAULTS = [
       if (r.err) log('err', `rejected after ${fmtMs(r.wall)}: ${r.err.name}: ${r.err.message}`);
       else log('warn', `status ${r.res.status} after ${fmtMs(r.wall)} — the server answered first`);
       log('dim', 'the server was never told. It is still working on a request nobody is waiting for.');
-      table(entryTable(r.entry));
+      await timing(r, table);
     },
     options: [
       { t: 'The client stopped waiting; the server may still be working.', ok: true, why: 'The error is <code>AbortError</code>, raised by your own <code>AbortController</code> at the moment you set. It says nothing about the server: it proves only that four seconds passed without a response. Cancelling a request does not cancel the work behind it.' },
@@ -169,7 +177,7 @@ export const FAULTS = [
         log('hl', `wait for first byte: ${fmtMs(f.requestToFirstByte)} · transfer: ${fmtMs(f.download)}`);
         log('dim', `the ratio is the diagnosis: ${(f.requestToFirstByte / Math.max(f.download, 0.001)).toFixed(0)}x more time spent waiting than moving bytes`);
       }
-      table(entryTable(r.entry));
+      await timing(r, table);
     },
     options: [
       { t: 'The server took the time; the network moved the bytes quickly.', ok: true, why: 'The wait before the first byte dominates and the transfer is a fraction of it, on a tiny payload. Bandwidth cannot explain that shape: a slow link stretches the transfer in proportion to size, and this body is a few dozen bytes.' },
@@ -198,7 +206,7 @@ export const FAULTS = [
         log('hl', `wait for first byte: ${fmtMs(f.requestToFirstByte)} · transfer: ${fmtMs(f.download)}`);
         log('hl', `throughput ~ ${(buf.byteLength / secs / (1024 * 1024)).toFixed(2)} MB/s during the transfer`);
       }
-      table(entryTable(r.entry));
+      await timing(r, table);
       log('dim', 'compare with the slow-server run: the shape is the mirror image.');
     },
     options: [
@@ -226,7 +234,7 @@ export const FAULTS = [
         log('hl', `resource timing still recorded this request: duration ${fmtMs(f.duration)}`);
         log('dim', `transferSize ${f.transferSize == null ? '—' : f.transferSize} bytes · protocol ${f.protocol || '—'}`);
       }
-      table(entryTable(r.entry));
+      await timing(r, table);
       log('dim', 'a duration means something answered. The page is not allowed to see what.');
     },
     options: [
